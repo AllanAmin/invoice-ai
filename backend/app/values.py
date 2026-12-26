@@ -82,6 +82,17 @@ def parse_date(text: str | None, day_first: bool | None = None) -> tuple[date | 
     return None, False
 
 
+COMPANY_ENDINGS = {"ltd", "limited", "inc", "incorporated", "llc", "co", "corp", "corporation", "company", "pvt", "plc", "gmbh"}
+
+
+def name_key(name: str | None) -> str | None:
+    """'Dhaka Paper (Pvt.) Ltd.' and 'DHAKA PAPER LIMITED' -> 'dhakapaper'"""
+    words = re.findall(r"\w+", (name or "").casefold().replace("'", ""))
+    while len(words) > 1 and words[-1] in COMPANY_ENDINGS:
+        words.pop()
+    return "".join(words)[:255] or None
+
+
 def letters_only(text: str) -> str:
     """For comparing names: 'Dhaka Paper, Ltd.' and 'DHAKA PAPER LTD' are the same."""
     return "".join(c for c in text.casefold() if c.isalnum())

@@ -14,6 +14,7 @@ from app.db import SessionLocal, redis_client
 from app.extraction import extract_document
 from app.models import Document, DocumentPage, Invoice, ProcessingEvent
 from app.readers import DocumentError, read_document
+from app.validation import validate
 
 log = logging.getLogger(__name__)
 LOCK_SECONDS = 300
@@ -79,6 +80,7 @@ def process(document_id: int) -> None:
                 add_event(db, document_id, "text_read", None, round((time.monotonic() - started) * 1000))
                 db.commit()
                 problems += extract_document(db, document, keeper.check)
+                validate(db, document_id)
                 doubtful = db.scalar(
                     select(func.count()).where(Invoice.document_id == document_id, Invoice.needs_review)
                 )

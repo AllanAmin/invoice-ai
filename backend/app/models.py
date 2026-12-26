@@ -5,9 +5,10 @@ from decimal import Decimal
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, false, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db import Base
+from app.values import letters_only, name_key
 
 # Numeric, not float: float cannot store money exactly (0.1 + 0.2 != 0.3)
 Money = Numeric(18, 2)
@@ -90,6 +91,10 @@ class Invoice(Base):
     subtotal: Mapped[Decimal | None] = mapped_column(Money)
     tax: Mapped[Decimal | None] = mapped_column(Money)
     total: Mapped[Decimal | None] = mapped_column(Money)
+    # Simplified copies for comparing. Set automatically below.
+    number_key: Mapped[str | None] = mapped_column(String(255), index=True)
+    supplier_key: Mapped[str | None] = mapped_column(String(255))
+    customer_key: Mapped[str | None] = mapped_column(String(255))
     ai_result: Mapped[dict | None] = mapped_column(JSONB)  # untouched AI answer, kept for audit
     needs_review: Mapped[bool] = mapped_column(default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -97,7 +102,17 @@ class Invoice(Base):
     line_items: Mapped[list["LineItem"]] = relationship(
         cascade="all, delete-orphan", order_by="LineItem.position"
     )
-    issues: Mapped[list["ValidationIssue"]] = relationship(cascade="all, delete-orphan")
+    issues: Mapped[list["ValidationIssue"]] = relationship(
+        cascade="all, delete-orphan", order_by="ValidationIssue.id"
+    )
+
+    @validates("invoice_number", "supplier_name", "customer_name")
+    def set_key(self, field: str, value: str | None) -> str | None:
+        if field == "invoice_number":
+            self.number_key = letters_only(value or "") or None
+        else:
+            setattr(self, field.replace("_name", "_key"), name_key(value))
+        return value
 
 
 class LineItem(Base):

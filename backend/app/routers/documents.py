@@ -83,7 +83,15 @@ class LineItemOut(BaseModel):
     amount: Decimal | None
 
 
-class InvoiceOut(BaseModel):
+class IssueOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    rule: str
+    field: str | None
+    severity: Literal["error", "warning"]
+    message: str
+
+
+class InvoiceSummary(BaseModel):
     """null means: not found in the document."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -100,7 +108,11 @@ class InvoiceOut(BaseModel):
     tax: Decimal | None
     total: Decimal | None
     needs_review: bool
+
+
+class InvoiceOut(InvoiceSummary):
     line_items: list[LineItemOut]
+    issues: list[IssueOut]
 
 
 def find(document_id: int, db: Session = Depends(get_db)) -> Document:
@@ -202,7 +214,7 @@ def get_invoices(
     return db.scalars(
         select(Invoice)
         .where(Invoice.document_id == document.id)
-        .options(selectinload(Invoice.line_items))
+        .options(selectinload(Invoice.line_items), selectinload(Invoice.issues))
         .order_by(Invoice.page_from, Invoice.id)
         .limit(limit)
         .offset(offset)

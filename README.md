@@ -3,7 +3,8 @@
 Reads invoices (PDF, images, Excel, CSV), extracts the data with AI, checks it, and makes it searchable.
 
 > Work in progress. Done so far: database, login, file upload, background queue, and reading
-> PDF, JPG, PNG, TIFF, XLSX, XLS and CSV files (with OCR for scans), and extracting invoices with AI.
+> PDF, JPG, PNG, TIFF, XLSX, XLS and CSV files (with OCR for scans), extracting invoices with AI,
+> validation, duplicate detection, and comparing two documents.
 
 ## Run it
 
