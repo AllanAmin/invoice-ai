@@ -1,0 +1,20 @@
+# Secrets: must never reach GitHub
+.env
+
+# Certificates of this computer only
+backend/certs/*.crt
+
+# Uploaded documents
+storage/
+
+# Generated files
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+dist/
+
+# Editors
+.vscode/
+.idea/
