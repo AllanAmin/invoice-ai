@@ -50,11 +50,16 @@ empty, and the invoice goes to a person. The untouched AI answer is stored with 
 
 ## While building it
 
-This project was built with an AI assistant.
+### My part
 
-- Most of the code, tests and documentation were written by the assistant, step by step, following my instructions.
-- I gave the requirements, decided the order of the work and the direction of the design, ran the system on my
-  computer, tried it, and handled Git.
+- I directed the project from the assignment to the finished system, and decided the order of the work.
+- I required a real website, not only an API, with a design of its own.
+- I kept the tools common, and had each step explained to me before moving on.
+- I ran the system on my computer, tried it with sample files, and handled Git and GitHub.
+
+### The assistant's part
+
+- I used an AI coding assistant. It wrote most of the code, tests and documentation, following my instructions.
 - The numbers in the evaluation were measured by running the program. They are not estimates of an AI.
 
 The assistant worked from requests like these (shortened, translated from Bengali):
