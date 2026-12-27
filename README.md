@@ -68,7 +68,7 @@ Export its root certificate (PEM format) as a `.crt` file into `backend/certs/` 
 docker compose exec api pytest
 ```
 
-**Result on 2026-12-27: 155 passed, 0 failed.**
+**Result on 2026-12-27: 157 passed, 0 failed.**
 
 | Tests | Passed |
 |---|---|
@@ -76,7 +76,7 @@ docker compose exec api pytest
 | AI extraction, with a fake AI | 22 of 22 |
 | Upload, processing status, reprocessing, login | 25 of 25 |
 | Validation, duplicates, comparing files, amounts and dates | 54 of 54 |
-| Invoice list, corrections, search, AI errors and limits | 27 of 27 |
+| Invoice list, corrections, search, AI errors and limits | 29 of 29 |
 
 The tests use their own database and never call the real AI, so they cost nothing
 and your data is not touched. To run two groups at the same time, give each its own number:

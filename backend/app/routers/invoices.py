@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session, selectinload
 from app.db import get_db
 from app.llm import LLMUnavailable
 from app.models import Correction, Document, Invoice, LineItem, User, ValidationIssue
-from app.routers.documents import InvoiceOut, InvoiceSummary
+from app.routers.documents import InvoiceOut, InvoiceSummary, IssueOut
 from app.search import embed
 from app.security import current_user
-from app.validation import validate
+from app.validation import check_invoice, find_duplicates, validate
 from app.worker import make_embeddings
 
 log = logging.getLogger(__name__)
@@ -213,10 +213,8 @@ def items_text(items: list) -> str:
     )
 
 
-@router.patch("/invoices/{invoice_id}", response_model=InvoiceDetail)
-def correct_invoice(
-    invoice_id: int, body: InvoiceUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)
-):
+def apply_changes(db: Session, invoice_id: int, body: InvoiceUpdate, user: User) -> tuple[Invoice, set[str]]:
+    """Puts the typed values into the invoice and remembers what changed. The caller commits, or not."""
     # Locked, so two people saving at once do not mix their changes
     invoice = db.get(Invoice, invoice_id, with_for_update=True)
     if invoice is None:
@@ -250,6 +248,28 @@ def correct_invoice(
         result["notes"] = [note for note in result.get("notes", []) if note["field"] not in changed]
         invoice.ai_result = result
         invoice.reviewed_by = invoice.reviewed_at = None  # an old approval was for the old values
+    return invoice, changed
+
+
+@router.post("/invoices/{invoice_id}/check", response_model=list[IssueOut])
+def check_changes(
+    invoice_id: int, body: InvoiceUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    """The problems the invoice would have with these values. Nothing is saved."""
+    invoice, _ = apply_changes(db, invoice_id, body, user)
+    db.flush()
+    db.expire_all()  # read the values back with the same rounding as saved ones
+    issues = check_invoice(invoice) + list(find_duplicates(db, [invoice]).values())
+    answer = [IssueOut.model_validate(issue) for issue in issues]
+    db.rollback()
+    return answer
+
+
+@router.patch("/invoices/{invoice_id}", response_model=InvoiceDetail)
+def correct_invoice(
+    invoice_id: int, body: InvoiceUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)
+):
+    invoice, changed = apply_changes(db, invoice_id, body, user)
     if body.approve:
         invoice.reviewed_by, invoice.reviewed_at = user.id, datetime.now(timezone.utc)
     document_id = invoice.document_id

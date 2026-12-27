@@ -37,6 +37,7 @@ def test_login_is_required(client):
     for path in ("/api/stats", "/api/invoices", "/api/invoices/1", "/api/documents/1/pages/1/image"):
         assert client.get(path).status_code == 401
     assert client.patch("/api/invoices/1", json={}).status_code == 401
+    assert client.post("/api/invoices/1/check", json={}).status_code == 401
     assert client.delete("/api/documents/1").status_code == 401
 
 
@@ -68,6 +69,32 @@ def test_line_items_can_be_corrected(api, add):
     assert body["corrections"][0]["field"] == "line_items"
     again = api.patch(f"/api/invoices/{document.invoices[0].id}", json={"line_items": items}).json()
     assert len(again["corrections"]) == 1  # nothing changed, nothing to remember
+
+
+def test_check_while_typing_saves_nothing(api, add):
+    # A scan where 1,320 was read as 4,320: the line and the subtotal are both wrong
+    items = [("4", "350", "1400.00"), ("6", "220", "4320.00")]
+    document = add("a.pdf", make(items=items, subtotal=D("2720.00"), tax=D(408), total=D(3128)))
+    url = f"/api/invoices/{document.invoices[0].id}"
+    before = api.get(url).json()
+    assert [i["rule"] for i in before["issues"]] == ["line_amount", "lines_mismatch"]
+
+    def check(amount):
+        lines = [{"quantity": "4", "unit_price": "350", "amount": "1400"},
+                 {"quantity": "6", "unit_price": "220", "amount": amount}]
+        return api.post(f"{url}/check", json={"line_items": lines}).json()
+
+    assert check("1320") == []
+    assert check("4320") == before["issues"]  # wrong again: the same messages come back
+    assert api.get(url).json() == before
+
+
+def test_check_while_typing_finds_duplicates(api, add):
+    add("a.pdf", make(invoice_number="A-1"))
+    document = add("b.pdf", make(invoice_number="A-2"))
+    url = f"/api/invoices/{document.invoices[0].id}/check"
+    assert [i["rule"] for i in api.post(url, json={"invoice_number": "A-1"}).json()] == ["duplicate"]
+    assert api.post(url, json={}).json() == []
 
 
 def test_approve_keeps_the_problem_visible(api, add, user):

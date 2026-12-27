@@ -54,6 +54,32 @@ function Sheet({ first, onChange }) {
   const [done, setDone] = useState('')
   const body = changes(form, toForm(invoice))
   const changed = Object.keys(body).length > 0
+  const typed = JSON.stringify(body)
+  const [live, setLive] = useState(null) // the problems with the typed values, before saving
+  const issues = (changed && live) || invoice.issues
+  const fits = changed && !error && live && !live.some((issue) => issue.severity === 'error')
+
+  // Check again shortly after the last key, so the notes always fit what is in the boxes
+  useEffect(() => {
+    if (!changed) {
+      setLive(null)
+      setError(null)
+      return
+    }
+    let old = false
+    const timer = setTimeout(async () => {
+      try {
+        const answer = await api(`/invoices/${invoice.id}/check`, { method: 'POST', json: JSON.parse(typed) })
+        if (!old) (setLive(answer), setError(null))
+      } catch (problem) {
+        if (!old) setError(problem)
+      }
+    }, 400)
+    return () => {
+      old = true // a newer value was typed, or it was saved
+      clearTimeout(timer)
+    }
+  }, [typed, changed, invoice.id])
 
   const set = (name, value) => (setDone(''), setForm((old) => ({ ...old, [name]: value })))
   const setLine = (index, name, value) =>
@@ -79,10 +105,10 @@ function Sheet({ first, onChange }) {
   }
 
   // A note under the value it is about; the rest goes to the top
-  const notes = (name) => invoice.issues.filter((issue) => issue.field === name)
+  const notes = (name) => issues.filter((issue) => issue.field === name)
   const wrongLines = new Set(notes('line_items').map((note) => Number(note.message.match(/^Line (\d+):/)?.[1])))
   const shown = [...TEXT, ...MONEY, 'line_items']
-  const other = invoice.issues.filter((issue) => !shown.includes(issue.field))
+  const other = issues.filter((issue) => !shown.includes(issue.field))
   const field = (name, type = 'text') => (
     <div className={`field ${notes(name).some((n) => n.severity === 'error') ? 'wrong' : ''}`}>
       <label htmlFor={name}>{label(name)}</label>
@@ -103,7 +129,7 @@ function Sheet({ first, onChange }) {
       <p className="back"><Link to="/invoices">Invoices</Link> / <Link to={`/files/${invoice.document_id}`}>{invoice.file_name}</Link></p>
       <div className="title">
         <h1>{invoice.invoice_number ?? 'Invoice without a number'}</h1>
-        {!invoice.needs_review && (
+        {!invoice.needs_review && !changed && (
           <span className="ok"><Tick /> {invoice.reviewed_by ? `Approved by ${invoice.reviewed_by}` : 'All checks passed'}</span>
         )}
       </div>
@@ -126,7 +152,7 @@ function Sheet({ first, onChange }) {
                 <thead><tr><th>Description</th><th className="number">Qty</th><th className="number">Price</th><th className="number">Amount</th><th /></tr></thead>
                 <tbody>
                   {form.lines.map((line, index) => (
-                    <tr key={index} className={wrongLines.has(index + 1) && !changed ? 'wrong' : ''}>
+                    <tr key={index} className={wrongLines.has(index + 1) ? 'wrong' : ''}>
                       {LINE.map((name) => (
                         <td key={name}>
                           <input
@@ -161,7 +187,7 @@ function Sheet({ first, onChange }) {
                 Approve as it is
               </button>
             )}
-            <span role="status">{done}</span>
+            <span role="status">{fits ? 'Everything fits. Save to keep it.' : done}</span>
           </div>
         </form>
       </div>
