@@ -14,6 +14,20 @@ and shows a person only what needs a second look.
 **Measured:** 99.5% of fields right on 138 labeled invoices, 93.8% on poor scans, 1000 pages in 3 minutes.
 The invoices are invented, see [how it was measured](docs/EVALUATION.md).
 
+**Video walkthrough (6 min):** https://youtu.be/WhgWQ2yDKL0
+
+**Review:** the original page next to the extracted values. The printed total is wrong, and the note says why.
+
+![Review page](docs/images/review.png)
+
+**Compare:** a PDF against an Excel list, invoice by invoice.
+
+![Compare page](docs/images/compare.png)
+
+**Overview:** upload files and see what needs attention.
+
+![Overview page](docs/images/overview.png)
+
 ## Run it
 
 You need [Docker](https://www.docker.com/products/docker-desktop/) and a free
@@ -59,6 +73,7 @@ Export its root certificate (PEM format) as a `.crt` file into `backend/certs/` 
 | `DELETE /api/documents/{id}` | Remove a file and everything read from it |
 | `GET /api/invoices` | Search: `q`, `by=text` or `by=meaning`, `date_from`, `date_to`, `total_from`, `total_to`, `currency`, `needs_review` |
 | `PATCH /api/invoices/{id}` | Correct values or approve. Every change is kept with user and time |
+| `POST /api/invoices/{id}/check` | Check typed values without saving them |
 | `POST /api/cross-check` | Compare two documents |
 | `GET /api/stats` | Numbers for the overview page |
 
