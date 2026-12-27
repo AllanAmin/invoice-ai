@@ -3,6 +3,7 @@ from PIL import Image, ImageChops, ImageFilter, ImageOps
 from pytesseract import Output, TesseractError, image_to_data, image_to_osd
 
 GOOD_CONFIDENCE = 75
+CLEAN_SIZE = 1800
 TIMEOUT_SECONDS = 60
 
 
@@ -21,6 +22,9 @@ def to_gray(image: Image.Image) -> Image.Image:
 
 def clean(gray: Image.Image) -> Image.Image:
     """Remove shadows and specks: compare every pixel with its blurred surroundings."""
+    # In a large picture the specks are too big for the filter below, and OCR is slow
+    if max(gray.size) > CLEAN_SIZE:
+        gray = ImageOps.contain(gray, (CLEAN_SIZE, CLEAN_SIZE), Image.LANCZOS)
     background = gray.filter(ImageFilter.GaussianBlur(40))
     flat = ImageChops.subtract(gray, background, offset=200)
     return ImageOps.autocontrast(flat.filter(ImageFilter.MedianFilter(3)), cutoff=1)

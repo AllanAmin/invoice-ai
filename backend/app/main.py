@@ -7,12 +7,13 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.db import engine, redis_client
-from app.routers import auth, crosscheck, documents
+from app.routers import auth, crosscheck, documents, invoices
 
 app = FastAPI(title="Invoice AI", version="0.1.0")
 app.include_router(auth.router)
 app.include_router(documents.router)
 app.include_router(crosscheck.router)
+app.include_router(invoices.router)
 
 
 @app.middleware("http")

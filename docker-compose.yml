@@ -68,6 +68,19 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
+  # The website: http://localhost:3000
+  web:
+    build:
+      context: ./frontend
+      additional_contexts:
+        certs: ./backend/certs
+    image: invoice-ai-web
+    restart: on-failure
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      api: { condition: service_healthy }
+
 volumes:
   db_data:
   redis_data:

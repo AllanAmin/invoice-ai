@@ -155,8 +155,7 @@ def validate(db: Session, document_id: int) -> None:
         query.where((Invoice.document_id == document_id) | Invoice.number_key.in_(own))
     ).all()
     save_issues(db, invoices)
-    others = {i.document_id for i in invoices} - {document_id}
-    update_status(db, others)
+    update_status(db, {i.document_id for i in invoices} | {document_id})
     db.commit()
 
 
@@ -172,7 +171,8 @@ def save_issues(db: Session, invoices: Iterable[Invoice]) -> None:
             ValidationIssue(invoice_id=invoice.id, rule=i.rule, field=i.field, severity=i.severity, message=i.message)
             for i in issues
         )
-        invoice.needs_review = any(i.severity == "error" for i in issues)
+        # The problems stay visible after a person approved the invoice, but it is no longer waiting
+        invoice.needs_review = invoice.reviewed_at is None and any(i.severity == "error" for i in issues)
     db.flush()
 
 

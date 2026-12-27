@@ -57,7 +57,7 @@ class Document(Base):
 
 
 class DocumentPage(Base):
-    """Text of one PDF page, image, or spreadsheet sheet, with its search vector."""
+    """Text of one PDF page, image, or spreadsheet sheet."""
 
     __tablename__ = "document_pages"
     __table_args__ = (UniqueConstraint("document_id", "page_number"),)
@@ -70,7 +70,6 @@ class DocumentPage(Base):
     ocr_confidence: Mapped[float | None]
     text: Mapped[str] = mapped_column(Text)
     extracted: Mapped[bool] = mapped_column(default=False, server_default=false())
-    embedding: Mapped[list[float] | None] = mapped_column(Vector(384))
 
 
 class Invoice(Base):
@@ -96,7 +95,10 @@ class Invoice(Base):
     supplier_key: Mapped[str | None] = mapped_column(String(255))
     customer_key: Mapped[str | None] = mapped_column(String(255))
     ai_result: Mapped[dict | None] = mapped_column(JSONB)  # untouched AI answer, kept for audit
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(384), deferred=True)  # for search by meaning
     needs_review: Mapped[bool] = mapped_column(default=False, index=True)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", name="fk_invoices_reviewed_by"))
+    reviewed_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     line_items: Mapped[list["LineItem"]] = relationship(

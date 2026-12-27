@@ -1,35 +1,86 @@
 # Invoice AI
 
-Reads invoices (PDF, images, Excel, CSV), extracts the data with AI, checks it, and makes it searchable.
+Reads invoices from PDF files, scans, photos and spreadsheets, extracts the data with AI, checks it,
+and shows a person only what needs a second look.
 
-> Work in progress. Done so far: database, login, file upload, background queue, and reading
-> PDF, JPG, PNG, TIFF, XLSX, XLS and CSV files (with OCR for scans), extracting invoices with AI,
-> validation, duplicate detection, and comparing two documents.
+- **Reads** PDF, JPG, PNG, TIFF, XLSX, XLS and CSV, with OCR for scans. One PDF can hold hundreds of invoices.
+- **Extracts** number, date, supplier, customer, currency, subtotal, tax, total and line items.
+  A value that is not printed in the document is left empty, never invented.
+- **Checks** the sums, missing values, odd dates and duplicates.
+- **Compares** two files, PDF with PDF or PDF with Excel, invoice by invoice.
+- **Searches** by number, name, product, date and amount, and by meaning ("office stationery" finds paper).
+- **Website** to upload, follow the progress, correct values next to the original page, and approve.
+
+**Measured:** 99.5% of fields right on 138 labeled invoices, 93.8% on poor scans, 1000 pages in 3 minutes.
+The invoices are invented, see [how it was measured](docs/EVALUATION.md).
 
 ## Run it
 
-You need [Docker](https://www.docker.com/products/docker-desktop/).
+You need [Docker](https://www.docker.com/products/docker-desktop/) and a free
+[Google Gemini key](https://aistudio.google.com/apikey).
 
-1. Copy `.env.example` to `.env` and replace every `change-me` value.
-2. Put a [Google Gemini key](https://aistudio.google.com/apikey) in `GEMINI_API_KEY`.
-   The text of uploaded documents is sent to Google. On the free plan Google may use it to improve
-   its products, so use a paid plan for real invoices.
-3. Start everything:
+1. Copy `.env.example` to `.env`. Replace every `change-me` value and put your key in `GEMINI_API_KEY`.
+   `JWT_SECRET` needs at least 32 characters, `ADMIN_PASSWORD` at least 12.
+2. Start everything:
 
    ```
    docker compose up -d --build
    ```
 
-4. Open the API page: http://localhost:8000/docs
+3. Open http://localhost:3000 and log in with `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+4. Upload the three files in `samples/`. One invoice in the PDF has a wrong total on purpose.
+   Then compare `1-invoices.pdf` with `3-ledger.xlsx` on the Compare page.
+
+The API is documented at http://localhost:8000/docs.
+
+**Privacy:** the text of uploaded documents is sent to Google. On the free plan Google may use it to improve
+its products, so use a paid plan for real invoices.
 
 If the build fails with `CERTIFICATE_VERIFY_FAILED`, an antivirus or company proxy is scanning HTTPS.
 Export its root certificate (PEM format) as a `.crt` file into `backend/certs/` and build again.
 
-## Run the tests
+## Documents
+
+| | |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Diagram, database schema, decisions, security, limits |
+| [Evaluation](docs/EVALUATION.md) | How accuracy was measured, and the results |
+| [Use of AI](docs/AI_USE.md) | The prompt sent to Gemini, and how AI helped to build this |
+
+## API
+
+| | |
+|---|---|
+| `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Session in an HttpOnly cookie |
+| `POST /api/documents` | Upload up to 50 files. Answers at once, the work happens in the background |
+| `GET /api/documents`, `GET /api/documents/{id}` | Status, progress and history |
+| `GET /api/documents/{id}/invoices`, `/pages`, `/file` | Results, text and the original |
+| `POST /api/documents/{id}/reprocess` | Try a failed document again. Pages that were already read are kept |
+| `DELETE /api/documents/{id}` | Remove a file and everything read from it |
+| `GET /api/invoices` | Search: `q`, `by=text` or `by=meaning`, `date_from`, `date_to`, `total_from`, `total_to`, `currency`, `needs_review` |
+| `PATCH /api/invoices/{id}` | Correct values or approve. Every change is kept with user and time |
+| `POST /api/cross-check` | Compare two documents |
+| `GET /api/stats` | Numbers for the overview page |
+
+## Tests
 
 ```
 docker compose exec api pytest
 ```
 
-Tests use a separate database, so your data is not touched. To run two groups at the same time,
-give each its own number: `docker compose exec -e TEST_RUN=1 api pytest tests/test_readers.py`
+There are 155 tests. They use their own database and never call the real AI, so they cost nothing
+and your data is not touched. To run two groups at the same time, give each its own number:
+`docker compose exec -e TEST_RUN=1 api pytest tests/test_readers.py`
+
+To work on the website with instant updates, run `npm install` and `npm run dev` in `frontend/`.
+
+## Folders
+
+```
+backend/app/          API (routers/), background worker, reading, OCR, AI, validation, search
+backend/alembic/      database changes, one file per step
+backend/tests/        automated tests
+backend/evaluation/   labeled dataset and the script that measures accuracy
+frontend/src/         website (React)
+samples/              files to try
+```

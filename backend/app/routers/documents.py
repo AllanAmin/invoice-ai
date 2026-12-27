@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, selectinload
@@ -15,8 +15,10 @@ from app.config import settings
 from app.db import get_db
 from app.files import FileRejected, save_upload
 from app.models import Document, DocumentPage, Invoice, ProcessingEvent, User
+from app.page_image import page_image
 from app.pipeline import add_event
 from app.security import current_user
+from app.validation import validate
 from app.worker import process_document
 
 log = logging.getLogger(__name__)
@@ -234,6 +236,32 @@ def get_file(document: Document = Depends(find)):
         content_disposition_type="inline" if media_type else "attachment",
         headers={"X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/{document_id}/pages/{page_number}/image")
+def get_page_image(page_number: int, document: Document = Depends(find)):
+    """One page as a picture, to compare with the extracted values."""
+    picture = page_image(Path(document.storage_path), document.file_type, page_number)
+    if picture is None:
+        raise HTTPException(404, "There is no picture of this page")
+    return Response(picture, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
+
+
+@router.delete("/{document_id}", status_code=204)
+def delete_document(document: Document = Depends(find), db: Session = Depends(get_db)):
+    """Removes the file and everything read from it."""
+    if document.status in ("queued", "processing"):
+        raise HTTPException(409, "Wait until the document is finished")
+    numbers = [i.number_key for i in document.invoices if i.number_key]
+    related = db.scalars(
+        select(Invoice.document_id).where(Invoice.number_key.in_(numbers), Invoice.document_id != document.id).distinct()
+    ).all()
+    path = Path(document.storage_path)
+    db.delete(document)
+    db.commit()
+    path.unlink(missing_ok=True)
+    for document_id in related:  # they may no longer be duplicates
+        validate(db, document_id)
 
 
 @router.post("/{document_id}/reprocess", response_model=DocumentOut, status_code=202)

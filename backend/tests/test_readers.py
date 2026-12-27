@@ -149,3 +149,12 @@ def test_one_bad_page_does_not_stop_the_others(read, monkeypatch):
     monkeypatch.setattr(readers, "OCR_THREADS", 1)
     _, pages = read(samples.scanned_pdf(3), "pdf")
     assert [p.method for p in pages] == ["failed", "ocr", "ocr"]
+
+
+def test_poor_scan_inside_a_pdf(tmp_path):
+    """The page is enlarged before OCR. The specks must still be removed."""
+    path = tmp_path / "poor.pdf"
+    path.write_bytes(samples.image_bytes(samples.poor_image(), "PDF", resolution=110))
+    _, pages = read_document(path, "pdf", set())
+    text = next(iter(pages)).text
+    assert "1725.00" in text and "Dhaka Paper" in text

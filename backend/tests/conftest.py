@@ -11,6 +11,7 @@ TEST_DB = f"invoice_ai_test_{RUN}"
 real_url = make_url(os.environ["DATABASE_URL"])
 test_url = real_url.set(database=TEST_DB)
 os.environ["DATABASE_URL"] = test_url.render_as_string(hide_password=False)
+os.environ["GEMINI_API_KEY"] = ""  # tests never use the real AI
 os.environ["STORAGE_DIR"] = tempfile.mkdtemp()
 os.environ["REDIS_URL"] = os.environ["REDIS_URL"].rsplit("/", 1)[0] + f"/{15 - RUN}"
 

@@ -68,6 +68,8 @@ def parse_date(text: str | None, day_first: bool | None = None) -> tuple[date | 
             if first > 12 or second > 12 or first == second:
                 day, month = (first, second) if first > 12 or first == second else (second, first)
                 return date(year, month, day), True
+            if re.match(r"\d+\.\d+\.", text):  # 06.04.2026: with dots, the day is always first
+                day_first = True
             day, month = (second, first) if day_first is False else (first, second)
             return date(year, month, day), day_first is not None
     except ValueError:  # such as 31 February

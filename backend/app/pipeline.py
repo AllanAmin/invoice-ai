@@ -14,6 +14,7 @@ from app.db import SessionLocal, redis_client
 from app.extraction import extract_document
 from app.models import Document, DocumentPage, Invoice, ProcessingEvent
 from app.readers import DocumentError, read_document
+from app.search import embed_missing
 from app.validation import validate
 
 log = logging.getLogger(__name__)
@@ -100,6 +101,8 @@ def process(document_id: int) -> None:
             took = round((time.monotonic() - started) * 1000)
             add_event(db, document_id, document.status, document.error, took)
             db.commit()
+            if document.status != "failed":
+                embed_missing(db, document_id)
     finally:
         try:
             lock.release()

@@ -45,6 +45,7 @@ def test_decimal_comma_is_detected():
         ("31/02/2026", None, False),
         ("soon", None, False),
         (None, None, True),
+        ("06.04.2026", date(2026, 4, 6), True),
     ],
 )
 def test_parse_date(text, expected, certain):
